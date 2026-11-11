@@ -1,0 +1,130 @@
+import SwiftUI
+import StoreKit
+
+struct NewAssetView: View {
+    
+    enum InterestInputMode {
+        case direct, calculateWithPastValue
+    }
+    
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) var dismiss
+    @Environment(\.requestReview) private var requestReview
+    
+    @Environment(FinancialData.self) private var data
+    
+    @State var asset = Asset()
+    @State var interestInputMode: InterestInputMode = .direct
+    @State var interest: Double?
+    @State var value1YearAgo: Double?
+    @State var value: Double?
+    
+    var body: some View {
+        Form {
+            Section {
+                TextField("Name", text: Binding(get: {
+                    asset.name ?? ""
+                }, set: { newValue in
+                    asset.name = newValue
+                }))
+                #if !os(macOS)
+                .textInputAutocapitalization(.words)
+                #endif
+                OptionalCurrencyField("Value", value: $value)
+                Toggle("Liquid", isOn: Binding(get: {
+                    asset.isLiquid ?? true
+                }, set: { newValue in
+                    asset.isLiquid = newValue
+                }))
+            }
+            Section {
+                Picker("Interest Input Mode", selection: $interestInputMode) {
+                    Text("Enter Interest")
+                        .tag(InterestInputMode.direct)
+                    Text("Find via Past Value")
+                        .tag(InterestInputMode.calculateWithPastValue)
+                }
+                .pickerStyle(.segmented)
+                if interestInputMode == .direct {
+                    OptionalPercentField("Annual Interest", value: $interest)
+                } else {
+                    OptionalCurrencyField("Value 1 Year Ago", value: $value1YearAgo)
+                }
+                Picker("Compound Frequency", selection: $asset.compoundFrequency) {
+                    ForEach(Asset.CompoundFrequency.allCases) { freq in
+                        Text(freq.displayName)
+                            .tag(freq as Asset.CompoundFrequency?)
+                    }
+                }
+                if (asset.compoundFrequency ?? .monthly).timeInterval != .year {
+                    Text("Effective Rate: \(percentFormatter.string(from: NSNumber(value: asset.effectiveAnnualInterestFraction))!)")
+                }
+            } header: {
+                Text("Interest")
+            }
+            Section {
+                SymbolPicker(selected: Binding(get: {
+                    asset.symbol ?? .defaultSymbol
+                }, set: { newValue in
+                    asset.symbol = newValue
+                }))
+            }
+        }
+        .navigationTitle("New Asset")
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") {
+                    dismiss()
+                }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Add") {
+                    guard let value else { return }
+                    
+                    let interest = self.interest ?? 0.0
+                    self.asset.annualInterestFraction = interest
+                    self.asset.currentValue = value
+                    try? self.asset.generateIncome()
+                    
+                    modelContext.insert(asset)
+                    self.data.nonStockAssets.append(self.asset)
+                    
+                    if UserDefaults.standard.incrementItemsCreated() { requestReview() }
+                    self.dismiss()
+                }
+                .disabled(value == nil)
+            }
+        }
+        .onChange(of: value) { _, newValue in
+            guard let value = newValue else { return }
+            if let interest = interest {
+                asset.annualInterestFraction = interest
+                asset.currentValue = value
+                value1YearAgo = asset.currentValue(at: Date().addingTimeInterval(-.year))
+            } else if let cost = value1YearAgo {
+                let ror = (value - cost) / cost
+                interest = ror
+            }
+        }
+        .onChange(of: interest) { _, newValue in
+            guard interestInputMode == .direct, let interest = newValue, let value = value else { return }
+            asset.annualInterestFraction = interest
+            asset.currentValue = value
+            value1YearAgo = asset.currentValue(at: Date().addingTimeInterval(-.year))
+        }
+        .onChange(of: value1YearAgo) { _, newValue in
+            guard interestInputMode == .calculateWithPastValue, let cost = newValue, let value = value else { return }
+            let ror = (value - cost) / cost
+            interest = ror
+        }
+        .onChange(of: asset.symbol) { _, newValue in
+            if (asset.name ?? "").isEmpty {
+                asset.name = newValue.map { String(localized: $0.suggestedTitle) }
+            }
+        }
+    }
+}
+
+#Preview {
+    NewAssetView()
+}

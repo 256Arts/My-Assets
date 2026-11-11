@@ -1,0 +1,54 @@
+import SwiftUI
+
+struct CreditCardView: View {
+    
+    @Environment(FinancialData.self) private var data
+    
+    var insights: InsightsGenerator {
+        .init(data: data)
+    }
+    
+    @Bindable var creditCard: CreditCard
+    
+    var body: some View {
+        List {
+            Section {
+                TextField("Name", text: Binding(get: {
+                    creditCard.name ?? ""
+                }, set: { newValue in
+                    creditCard.name = newValue
+                }))
+                ColorPickerLink(colorName: $creditCard.colorName)
+                TextEditor(text: Binding(get: {
+                    creditCard.notes ?? ""
+                }, set: { newValue in
+                    creditCard.notes = newValue
+                }))
+                .overlay(alignment: .leading) {
+                    if creditCard.notes?.isEmpty ?? true {
+                        Text("Notes")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            CreditCardRewardsSections(creditCard: creditCard)
+            
+            if let rewardsRate = creditCard.rewardsRate(avgAnnualBalanceInterest: insights.avgAnnualBalanceInterest) {
+                Section {
+                    LabeledContent("Liquid Assets Interest", value: insights.avgAnnualBalanceInterestString)
+                    LabeledContent("Your Savings Rate", value: percentFormatter.string(from: NSNumber(value: rewardsRate))!)
+                } footer: {
+                    Text("Savings rate includes interest you earn on your liquid assets while your purchase payments are being defered (by 1-2 months) by the credit card.")
+                }
+            }
+        }
+        .navigationTitle("Credit Card")
+        #if !os(macOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
+}
+
+#Preview {
+    CreditCardView(creditCard: CreditCard())
+}

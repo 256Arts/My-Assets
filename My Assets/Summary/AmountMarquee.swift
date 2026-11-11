@@ -1,0 +1,72 @@
+import SwiftUI
+
+struct AmountMarquee: View {
+    
+    @Binding var period: Period
+    @Binding var showAsCombinedValue: Bool
+    
+    @State var currentValue: Double
+    @State var monthlyIncome: Double
+    @State var monthlyExpenses: Double
+    
+    var combinedNet: Double {
+        (monthlyIncome - monthlyExpenses) * period.months
+    }
+    
+    var tertiaryLabel: Color {
+        #if canImport(UIKit)
+        Color(uiColor: UIColor.tertiaryLabel)
+        #else
+        Color(nsColor: NSColor.tertiaryLabelColor)
+        #endif
+    }
+    
+    var body: some View {
+        VStack {
+            Text(currencyFormatter.string(from: NSNumber(value: currentValue))!)
+                .font(Font.system(size: 40, weight: .semibold, design: .rounded))
+                .padding(.vertical)
+            
+            if showAsCombinedValue {
+                VStack {
+                    Text(currencyDeltaFormatter.string(from: NSNumber(value: combinedNet))!)
+                        .font(Font.system(size: 22, weight: .medium, design: .rounded))
+                        .foregroundStyle(0 < combinedNet ? .green : .red)
+                    Text("\(String(localized: period.displayName)) Net")
+                        .font(.caption)
+                        .foregroundStyle(tertiaryLabel)
+                }
+            } else {
+                HStack {
+                    VStack {
+                        Text(currencyDeltaFormatter.string(from: NSNumber(value: monthlyIncome * period.months))!)
+                            .font(Font.system(size: 22, weight: .medium, design: .rounded))
+                            .foregroundStyle(.green)
+                            .accessibilityLabel("\(String(localized: period.displayName)) Income")
+                        Text("\(String(localized: period.displayName)) Income")
+                            .font(.caption)
+                            .foregroundStyle(tertiaryLabel)
+                            .accessibilityHidden(true)
+                    }
+                    Spacer()
+                    VStack {
+                        Text(currencyDeltaFormatter.string(from: NSNumber(value: -monthlyExpenses * period.months))!)
+                            .font(Font.system(size: 22, weight: .medium, design: .rounded))
+                            .foregroundStyle(.red)
+                            .accessibilityLabel("\(String(localized: period.displayName)) Expenses")
+                        Text("\(String(localized: period.displayName)) Expenses")
+                            .font(.caption)
+                            .foregroundStyle(tertiaryLabel)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+        }
+        .frame(idealWidth: .infinity, maxWidth: .infinity)
+        
+    }
+}
+
+#Preview {
+    AmountMarquee(period: .constant(.month), showAsCombinedValue: .constant(false), currentValue: 5000, monthlyIncome: 2000, monthlyExpenses: 1000)
+}
