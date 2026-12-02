@@ -68,6 +68,49 @@ func testDebt2() {
 }
 
 @Test
+func testEventLinkBareURL() throws {
+    let url = URL(string: "https://www.256arts.com/myassets/appstoreevent")!
+    let result = try #require(RootTabView.parseEventLink(url))
+    #expect(result.title == nil)
+    #expect(result.destination == nil)
+}
+
+@Test
+func testEventLinkTitleAndDestination() {
+    let url = URL(string: "https://www.256arts.com/myassets/appstoreevent?title=Welcome%20Back&destination=income")!
+    let result = RootTabView.parseEventLink(url)
+    #expect(result?.title == "Welcome Back")
+    #expect(result?.destination == .income)
+}
+
+@Test
+func testEventLinkUnknownDestinationIgnored() {
+    let url = URL(string: "https://www.256arts.com/myassets/appstoreevent?destination=wishlist")!
+    let result = RootTabView.parseEventLink(url)
+    #expect(result?.destination == nil)
+}
+
+@Test
+func testEventLinkDuplicateParamsUsesFirst() {
+    let url = URL(string: "https://www.256arts.com/myassets/appstoreevent?title=First&title=Second&destination=income&destination=expenses")!
+    let result = RootTabView.parseEventLink(url)
+    #expect(result?.title == "First")
+    #expect(result?.destination == .income)
+}
+
+@Test
+func testEventLinkWrongHostIgnored() {
+    let url = URL(string: "https://evil.example.com/myassets/appstoreevent?destination=income")!
+    #expect(RootTabView.parseEventLink(url) == nil)
+}
+
+@Test
+func testEventLinkWrongPathIgnored() {
+    let url = URL(string: "https://www.256arts.com/myassets/appstoreevent/extra?destination=income")!
+    #expect(RootTabView.parseEventLink(url) == nil)
+}
+
+@Test
 func testLiveOffTime() {
     let insights = InsightsGenerator(data: FinancialData(nonStockAssets: [Asset(value: 1_000)], stocks: [], debts: [], income: [], expenses: [Expense(baseAmount: 100)], upcomingSpends: []))
     

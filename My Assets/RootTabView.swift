@@ -5,10 +5,32 @@ struct RootTabView: View {
     
     enum Tabs: String, Identifiable {
         case summary, assetsAndDebts, income, expenses, creditCards
-        
+
         var id: String { rawValue }
     }
-    
+
+    /// Allowlisted `destination` values for the `appstoreevent` universal link. Raw values are the stable, lowerCamelCase screen ids documented in AGENTS.md.
+    enum EventDestination: String {
+        case income, expenses
+
+        var tab: Tabs {
+            switch self {
+            case .income: .income
+            case .expenses: .expenses
+            }
+        }
+    }
+
+    /// Parses the `appstoreevent` universal link's optional `title`/`destination` query items.
+    /// Returns `nil` for any URL that isn't this exact event link (wrong host/path, or otherwise).
+    nonisolated static func parseEventLink(_ url: URL) -> (title: String?, destination: EventDestination?)? {
+        guard url.scheme == "https", url.host() == "www.256arts.com", url.path() == "/myassets/appstoreevent" else { return nil }
+        let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let title = queryItems.first(where: { $0.name == "title" })?.value.flatMap { $0.isEmpty ? nil : $0 }
+        let destination = queryItems.first(where: { $0.name == "destination" }).flatMap { $0.value }.flatMap(EventDestination.init)
+        return (title, destination)
+    }
+
     @Query var nonStockAssets: [Asset]
     @Query var debts: [Debt]
     @Query var stocks: [Stock]
@@ -20,6 +42,7 @@ struct RootTabView: View {
     
     @State var selectedTab: Tabs = .summary
     @State var showingEvent = false
+    @State var eventTitle: String?
 
     private var navigator: IntentNavigator { .shared }
     
@@ -61,15 +84,18 @@ struct RootTabView: View {
             }
         }())
         .environment(financialData)
-        .alert("Event Intro", isPresented: $showingEvent) {
+        .alert(eventTitle ?? String(localized: "Event Intro"), isPresented: $showingEvent) {
             Button("OK", role: .close) { }
         } message: {
             Text("Now let's celebrate by logging an income or expense and trying out the new features!")
         }
         .onOpenURL { url in
-            if url.path().contains("myassets/appstoreevent") {
-                showingEvent = true
+            guard let (title, destination) = Self.parseEventLink(url) else { return }
+            eventTitle = title
+            if let destination {
+                selectedTab = destination.tab
             }
+            showingEvent = true
         }
         .onChange(of: navigator.requestedTab) { _, newTab in
             guard let newTab else { return }

@@ -62,6 +62,19 @@ Views are grouped by feature directory under `My Assets/`: `Summary/`, `Assets &
 
 Reusable form components live at the top level of `My Assets/`: `CurrencyField`, `PercentField`, `AmountRow`, `SymbolPicker`/`SymbolPickerLink`, `ColorPicker`/`ColorPickerLink`. App-wide `NumberFormatter`s (`currencyFormatter`, `percentFormatter`, etc.) are defined as globals in `MyAssetsApp.swift`.
 
+### App Store in-app event link (`RootTabView.swift`)
+The iOS/macOS/visionOS `RootTabView` handles the universal link for the app's App Store in-app event via `.onOpenURL`, parsed by `RootTabView.parseEventLink(_:)`:
+
+```
+https://www.256arts.com/myassets/appstoreevent?title=<plain text>&destination=<id>
+```
+
+- Host must be exactly `www.256arts.com` and path exactly `/myassets/appstoreevent` (matches the `applinks:www.256arts.com` associated domain); any other URL, host, or path is ignored.
+- Both query items are optional. `title` is decoded, user-visible plain text shown as the alert's heading (falls back to the generic "Event Intro" title). `destination` selects which tab to switch to; an unknown or missing value leaves the current tab untouched. Duplicate query items use the first occurrence.
+- The event's intro message is always shown, regardless of `destination` — visiting the link only navigates and never mutates data or triggers an action.
+- Allowlisted `destination` ids (`RootTabView.EventDestination`, lowerCamelCase): `income`, `expenses`.
+- The watchOS target has no equivalent handler (in-app events aren't surfaced there).
+
 ### Conventions
 - `TimeInterval` is extended with `.month` and `.year` constants (`Model/TimeInterval.swift`) — these are used throughout the math instead of hardcoded seconds.
 - `UserDefaults` keys and registration live in `Model/UserDefaults.swift`; settings are read via `@AppStorage(UserDefaults.Key.…)`.
